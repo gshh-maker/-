@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PLANNER</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Strict Avant-Garde Fonts: Cinzel & IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-void: #070707;
+      --bg-charcoal: #0e0d0e;
+      --bg-modal: #0c0b0c;
+      --text-primary: #a8a2a6;
+      --text-muted: #8b8589;
+      --text-secondary: #756276;
+      --accent-dark: #2f2236;
+      --card-regular: rgba(117, 98, 118, 0.38);
+      --card-today: rgba(82, 63, 94, 0.56);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      border-radius: 0px !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: 'IBM Plex Mono', monospace;
+      overflow-x: hidden;
+    }
+
+    /* Full-screen heavily darkened monochrome background visual (main screen only) */
+    #bg-image {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-color: var(--bg-void);
+      opacity: 0.24;
+      filter: grayscale(100%) contrast(1.15) brightness(0.26);
+    }
+
+    /* Deep black vignette overlay */
+    .bg-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-color: rgba(5, 5, 6, 0.62);
+      box-shadow: inset 0 0 180px rgba(0, 0, 0, 0.92);
+    }
+
+    .font-editorial {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    /* Full-width edge-to-edge top banner without side decorative lines */
+    .planner-plaque {
+      width: 100%;
+      background-color: rgba(10, 9, 10, 0.94);
+      border-top: 1px solid rgba(117, 98, 118, 0.4);
+      border-bottom: 1px solid rgba(117, 98, 118, 0.4);
+      border-left: none;
+      border-right: none;
+    }
+
+    /* Flat, single-tone translucent day card: #756276 */
+    .day-card {
+      background: var(--card-regular);
+      backdrop-filter: blur(1px);
+      -webkit-backdrop-filter: blur(1px);
+      border: 1px solid rgba(168, 162, 166, 0.32);
+      transition: border-color 0.16s ease, transform 0.14s ease;
+    }
+
+    .day-card:hover {
+      border-color: rgba(168, 162, 166, 0.65);
+    }
+
+    .day-card:active {
+      transform: scale(0.988);
+    }
+
+    /* Flat, single-tone translucent today card: #523f5e */
+    .day-card.is-today {
+      background: var(--card-today);
+      backdrop-filter: blur(1px);
+      -webkit-backdrop-filter: blur(1px);
+      border: 1px solid rgba(168, 162, 166, 0.58);
+    }
+
+    .day-card.is-today:hover {
+      border-color: rgba(168, 162, 166, 0.85);
+    }
+
+    /* Thin semi-transparent divider between day header and plans list */
+    .day-divider {
+      height: 1px;
+      width: 100%;
+      background-color: rgba(168, 162, 166, 0.3);
+    }
+
+    /* Floating pen/add button in bottom-right (#2f2236) */
+    .fab-pen {
+      background-color: var(--accent-dark);
+      border: 1px solid rgba(117, 98, 118, 0.72);
+      color: var(--text-primary);
+      transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .fab-pen:hover {
+      background-color: #3a2a42;
+      border-color: var(--text-primary);
+      transform: translateY(-2px);
+    }
+
+    .fab-pen:active {
+      transform: scale(0.95);
+    }
+
+    /* Solid matte charcoal/black modal panels */
+    .modal-panel {
+      background-color: var(--bg-modal);
+      border: 1px solid rgba(139, 133, 137, 0.4);
+    }
+
+    /* Inputs */
+    .avant-input {
+      background-color: #090809;
+      border: 1px solid rgba(117, 98, 118, 0.6);
+      color: var(--text-primary);
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .avant-input:focus {
+      outline: none;
+      border-color: var(--text-primary);
+      background-color: #111011;
+    }
+
+    .avant-input::placeholder {
+      color: rgba(139, 133, 137, 0.6);
+    }
+
+    input[type="time"]::-webkit-calendar-picker-indicator,
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.62) sepia(0.05) saturate(0.15);
+      cursor: pointer;
+    }
+
+    /* Save button (#2f2236) */
+    .btn-save {
+      background-color: var(--accent-dark);
+      border: 1px solid rgba(117, 98, 118, 0.7);
+      color: var(--text-primary);
+      letter-spacing: 0.24em;
+      transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+    }
+
+    .btn-save:hover {
+      background-color: #3a2a42;
+      border-color: var(--text-primary);
+    }
+
+    .btn-save:active {
+      transform: scale(0.988);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(117, 98, 118, 0.5);
+    }
+
+    /* Subtle bullet dot in #2f2236 */
+    .plan-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      flex-shrink: 0;
+      margin-top: 5px;
+      background-color: var(--accent-dark);
+      border: 1px solid rgba(168, 162, 166, 0.45);
+      border-radius: 9999px !important;
+    }
+
+    @keyframes veilIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes panelRise {
+      from { opacity: 0; transform: translateY(10px) scale(0.988); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-backdrop {
+      animation: veilIn 0.18s ease forwards;
+    }
+    .modal-animate {
+      animation: panelRise 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .plan-preview-list {
+      scrollbar-width: none;
+    }
+    .plan-preview-list::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#2f2236] selection:text-[#a8a2a6]">
+  <!-- Darkened monochrome distressed visual background (main screen only) -->
+  <div id="bg-image" aria-hidden="true"></div>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <!-- Full-width Edge-to-Edge Header Banner ("PLANNER") - no side decorative lines -->
+  <div class="planner-plaque sticky top-0 z-20 flex w-full items-center justify-center py-3 sm:py-3.5">
+    <h1 class="font-editorial text-xl font-medium uppercase tracking-[0.38em] text-[#a8a2a6] sm:text-2xl">
+      PLANNER
+    </h1>
+  </div>
+
+  <!-- Main App Container -->
+  <div class="relative z-10 mx-auto flex min-h-screen w-full max-w-2xl flex-col px-3 pb-28 pt-4 sm:px-5 sm:pt-5">
+    <!-- Real-time Weekly Date Range Navigation Bar -->
+    <header class="mb-5 sm:mb-6">
+      <div class="flex w-full items-center justify-between border-b border-[#756276]/40 px-1 pb-2.5">
+        <button
+          id="prevWeekBtn"
+          type="button"
+          aria-label="Previous week"
+          class="flex h-8 w-8 items-center justify-center border border-[#756276]/55 bg-[#0c0b0c]/80 text-[#756276] transition hover:border-[#a8a2a6] hover:text-[#a8a2a6] active:scale-95"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+
+        <div class="flex flex-col items-center text-center">
+          <div id="monthYearLabel" class="font-editorial text-sm font-medium uppercase tracking-[0.22em] text-[#a8a2a6] sm:text-base"></div>
+          <div class="mt-0.5 flex items-center gap-2">
+            <span id="weekRangeLabel" class="text-[10px] uppercase tracking-[0.18em] text-[#756276]"></span>
+            <button
+              id="todayBtn"
+              type="button"
+              class="hidden border border-[#756276]/75 bg-[#2f2236] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.16em] text-[#a8a2a6] transition hover:border-[#a8a2a6]"
+            >
+              today
+            </button>
+          </div>
+        </div>
+
+        <button
+          id="nextWeekBtn"
+          type="button"
+          aria-label="Next week"
+          class="flex h-8 w-8 items-center justify-center border border-[#756276]/55 bg-[#0c0b0c]/80 text-[#756276] transition hover:border-[#a8a2a6] hover:text-[#a8a2a6] active:scale-95"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Weekly Grid of Day Squares -->
+    <main id="weekGrid" class="grid grid-cols-2 gap-2.5 sm:gap-3.5" aria-label="Weekly calendar">
+      <!-- Populated dynamically by JavaScript -->
+    </main>
+
+    <!-- Subtle footer -->
+    <footer class="mt-6 flex items-center justify-between px-1 text-[9px] uppercase tracking-[0.22em] text-[#756276]">
+      <span>private local archive</span>
+      <span id="weekCountLabel">0 plans</span>
+    </footer>
+  </div>
+
+  <!-- Floating Pen/Add Button in Bottom-Right (#2f2236) -->
+  <button
+    id="fabAddBtn"
+    type="button"
+    aria-label="Add plan"
+    class="fab-pen fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center sm:bottom-7 sm:right-7"
+  >
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M12 20h9"></path>
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+    </svg>
+  </button>
+
+  <!-- Day Detail Modal (solid matte dark charcoal/black) -->
+  <div
+    id="dayModal"
+    class="modal-backdrop fixed inset-0 z-40 hidden items-center justify-center bg-[#070707]/88 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="dayModalTitle"
+  >
+    <div class="modal-panel modal-animate relative flex max-h-[84vh] w-full max-w-md flex-col p-5 sm:p-6">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="dayModalTitle" class="font-editorial text-xl font-medium uppercase tracking-[0.22em] text-[#a8a2a6]"></h2>
+            <span
+              id="dayModalTodayTag"
+              class="hidden border border-[#756276]/75 bg-[#2f2236] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.16em] text-[#a8a2a6]"
+            >
+              today
+            </span>
+          </div>
+          <p id="dayModalDate" class="mt-1 text-[10px] uppercase tracking-[0.2em] text-[#756276]"></p>
+        </div>
+
+        <button
+          id="closeDayModalBtn"
+          type="button"
+          aria-label="Close day view"
+          class="flex h-8 w-8 items-center justify-center border border-[#756276]/60 text-[#8b8589] transition hover:border-[#a8a2a6] hover:text-[#a8a2a6]"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="day-divider my-4"></div>
+
+      <div id="dayModalList" class="flex-1 space-y-2.5 overflow-y-auto pr-1">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="mt-5 border-t border-[#756276]/30 pt-3">
+        <button
+          id="dayModalAddBtn"
+          type="button"
+          class="btn-save flex w-full items-center justify-center gap-2 py-2.5 text-[10px] uppercase"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          add plan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Plan Modal (solid matte dark charcoal/black) -->
+  <div
+    id="addPlanModal"
+    class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center bg-[#070707]/90 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="addModalHeading"
+  >
+    <div class="modal-panel modal-animate relative w-full max-w-md p-5 sm:p-6">
+      <div class="flex items-center justify-between">
+        <h2 id="addModalHeading" class="font-editorial text-lg font-medium uppercase tracking-[0.24em] text-[#a8a2a6]">
+          new plan
+        </h2>
+        <button
+          id="closeAddModalBtn"
+          type="button"
+          aria-label="Close add plan dialog"
+          class="flex h-8 w-8 items-center justify-center border border-[#756276]/60 text-[#8b8589] transition hover:border-[#a8a2a6] hover:text-[#a8a2a6]"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="day-divider my-4"></div>
+
+      <form id="addPlanForm" class="space-y-4">
+        <div>
+          <label for="planDateInput" class="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-[#756276]">
+            day
+          </label>
+          <input
+            id="planDateInput"
+            type="date"
+            required
+            class="avant-input w-full px-3 py-2.5 text-xs"
+          />
+        </div>
+
+        <div>
+          <label for="planTitleInput" class="mb-1.5 block text-[10px] uppercase tracking-[0.2em] text-[#756276]">
+            plan
+          </label>
+          <input
+            id="planTitleInput"
+            type="text"
+            maxlength="140"
+            required
+            placeholder="Write your plan..."
+            class="avant-input w-full px-3 py-2.5 text-xs"
+          />
+        </div>
+
+        <div>
+          <div class="mb-1.5 flex items-center justify-between">
+            <label for="planTimeInput" class="text-[10px] uppercase tracking-[0.2em] text-[#756276]">
+              time <span class="opacity-70">(optional)</span>
+            </label>
+            <button
+              id="clearTimeBtn"
+              type="button"
+              class="text-[9px] uppercase tracking-[0.16em] text-[#756276] transition hover:text-[#a8a2a6]"
+            >
+              clear
+            </button>
+          </div>
+          <input
+            id="planTimeInput"
+            type="time"
+            class="avant-input w-full px-3 py-2.5 text-xs"
+          />
+        </div>
+
+        <p id="formNotice" class="hidden text-[11px] text-[#a87b88]"></p>
+
+        <button
+          type="submit"
+          class="btn-save mt-2 w-full py-3 text-xs font-medium lowercase"
+        >
+          save
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Avant-Garde Telegram Mini App Weekly Planner
+     * - Private per-user localStorage keyed by Telegram user ID
+     * - Full real-time weekly navigation
+     */
+    (function () {
+      'use strict';
+
+      // Swap in your own hosted image URL here anytime
+      const CUSTOM_BG_URL = 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1200&q=80';
+
+      const bgImageEl = document.getElementById('bg-image');
+      if (bgImageEl && CUSTOM_BG_URL) {
+        bgImageEl.style.backgroundImage = `url("${CUSTOM_BG_URL}")`;
+      }
+
+      // Safely initialize Telegram WebApp SDK
+      const tg = window.Telegram?.WebApp;
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#070707');
+          if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#070707');
+        } catch (err) {
+          console.warn('Telegram WebApp init skipped:', err);
+        }
+      }
+
+      // Isolated per-user storage key
+      const tgUserId = tg?.initDataUnsafe?.user?.id || 'local';
+      const STORAGE_KEY = `avant_garde_planner_v1_${tgUserId}`;
+
+      const DAY_SHORT = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+      const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      const MONTH_NAMES = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+      const MONTH_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+      let weekOffset = 0;
+      let activeDayKey = null;
+      let plansByDate = loadPlans();
+
+      // DOM elements
+      const weekGrid = document.getElementById('weekGrid');
+      const monthYearLabel = document.getElementById('monthYearLabel');
+      const weekRangeLabel = document.getElementById('weekRangeLabel');
+      const weekCountLabel = document.getElementById('weekCountLabel');
+      const todayBtn = document.getElementById('todayBtn');
+      const prevWeekBtn = document.getElementById('prevWeekBtn');
+      const nextWeekBtn = document.getElementById('nextWeekBtn');
+      const fabAddBtn = document.getElementById('fabAddBtn');
+
+      const dayModal = document.getElementById('dayModal');
+      const dayModalTitle = document.getElementById('dayModalTitle');
+      const dayModalDate = document.getElementById('dayModalDate');
+      const dayModalTodayTag = document.getElementById('dayModalTodayTag');
+      const dayModalList = document.getElementById('dayModalList');
+      const closeDayModalBtn = document.getElementById('closeDayModalBtn');
+      const dayModalAddBtn = document.getElementById('dayModalAddBtn');
+
+      const addPlanModal = document.getElementById('addPlanModal');
+      const closeAddModalBtn = document.getElementById('closeAddModalBtn');
+      const addPlanForm = document.getElementById('addPlanForm');
+      const planDateInput = document.getElementById('planDateInput');
+      const planTitleInput = document.getElementById('planTitleInput');
+      const planTimeInput = document.getElementById('planTimeInput');
+      const clearTimeBtn = document.getElementById('clearTimeBtn');
+      const formNotice = document.getElementById('formNotice');
+
+      function loadPlans() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return {};
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (err) {
+          console.error('Failed to load plans:', err);
+          return {};
+        }
+      }
+
+      function savePlans() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(plansByDate));
+        } catch (err) {
+          console.error('Failed to save plans:', err);
+        }
+      }
+
+      function toDateKey(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function fromDateKey(key) {
+        const [y, m, d] = key.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function getWeekDates(offset = 0) {
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const day = today.getDay();
+        const diffToMonday = day === 0 ? -6 : 1 - day;
+
+        const monday = new Date(today);
+        monday.setDate(today.getDate() + diffToMonday + offset * 7);
+
+        const dates = [];
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(monday);
+          d.setDate(monday.getDate() + i);
+          dates.push(d);
+        }
+        return dates;
+      }
+
+      function getSortedPlans(dateKey) {
+        const list = Array.isArray(plansByDate[dateKey]) ? [...plansByDate[dateKey]] : [];
+        return list.sort((a, b) => {
+          if (a.time && b.time) return a.time.localeCompare(b.time);
+          if (a.time && !b.time) return -1;
+          if (!a.time && b.time) return 1;
+          return (a.createdAt || 0) - (b.createdAt || 0);
+        });
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      function renderWeek() {
+        const dates = getWeekDates(weekOffset);
+        const todayKey = toDateKey(new Date());
+
+        const first = dates[0];
+        const last = dates[6];
+        if (first.getMonth() === last.getMonth()) {
+          monthYearLabel.textContent = `${MONTH_NAMES[first.getMonth()]} ${first.getFullYear()}`;
+        } else if (first.getFullYear() === last.getFullYear()) {
+          monthYearLabel.textContent = `${MONTH_SHORT[first.getMonth()]} / ${MONTH_SHORT[last.getMonth()]} ${first.getFullYear()}`;
+        } else {
+          monthYearLabel.textContent = `${MONTH_SHORT[first.getMonth()]} ${first.getFullYear()} / ${MONTH_SHORT[last.getMonth()]} ${last.getFullYear()}`;
+        }
+
+        weekRangeLabel.textContent = `${first.getDate()} ${MONTH_SHORT[first.getMonth()]} - ${last.getDate()} ${MONTH_SHORT[last.getMonth()]}`;
+        todayBtn.classList.toggle('hidden', weekOffset === 0);
+
+        let totalWeekPlans = 0;
+        weekGrid.innerHTML = '';
+
+        dates.forEach((date, index) => {
+          const dateKey = toDateKey(date);
+          const isToday = dateKey === todayKey;
+          const plans = getSortedPlans(dateKey);
+          totalWeekPlans += plans.length;
+
+          const spanClass = index === 6
+            ? 'col-span-2 min-h-[126px] sm:min-h-[138px]'
+            : 'aspect-square min-h-[146px] sm:min-h-[168px]';
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `day-card ${spanClass} ${isToday ? 'is-today' : ''} group relative flex flex-col p-3 text-left sm:p-3.5`;
+          card.setAttribute('data-date', dateKey);
+
+          const plansHtml = plans.length > 0
+            ? plans.map((plan) => {
+                const timePart = plan.time
+                  ? `<span class="text-[#a8a2a6]/85">${escapeHtml(plan.time)}</span> <span class="text-[#8b8589]/70">—</span> `
+                  : '';
+                const doneClass = plan.done ? 'line-through opacity-50' : '';
+                return `
+                  <li class="flex items-start gap-1.5 text-[11px] leading-[1.4] text-[#a8a2a6] ${doneClass}">
+                    <span class="plan-dot"></span>
+                    <span class="break-words">${timePart}${escapeHtml(plan.title)}</span>
+                  </li>
+                `;
+              }).join('')
+            : `<li class="text-[10px] text-[#8b8589]/60">—</li>`;
+
+          card.innerHTML = `
+            <div class="flex w-full items-baseline justify-between gap-2">
+              <span class="font-editorial text-[13px] font-medium uppercase tracking-[0.16em] text-[#a8a2a6] sm:text-[14px]">
+                ${DAY_SHORT[index]}
+              </span>
+              <span class="flex items-center gap-1.5 text-[10px] tracking-[0.1em] ${isToday ? 'font-medium text-[#a8a2a6]' : 'text-[#8b8589]'}">
+                ${isToday ? '<span class="inline-block h-1.5 w-1.5 bg-[#2f2236] border border-[#a8a2a6]/60" style="border-radius: 9999px !important;"></span>' : ''}
+                ${String(date.getDate()).padStart(2, '0')}
+              </span>
+            </div>
+
+            <div class="day-divider my-2"></div>
+
+            <ul class="plan-preview-list w-full flex-1 space-y-1.5 overflow-y-auto">
+              ${plansHtml}
+            </ul>
+          `;
+
+          card.addEventListener('click', () => openDayModal(dateKey));
+          weekGrid.appendChild(card);
+        });
+
+        weekCountLabel.textContent = `${totalWeekPlans} ${totalWeekPlans === 1 ? 'plan' : 'plans'}`;
+      }
+
+      function openDayModal(dateKey) {
+        activeDayKey = dateKey;
+        const date = fromDateKey(dateKey);
+        const jsDay = date.getDay();
+        const dayName = DAY_FULL[jsDay === 0 ? 6 : jsDay - 1];
+        const todayKey = toDateKey(new Date());
+
+        dayModalTitle.textContent = dayName;
+        dayModalDate.textContent = `${date.getDate()} ${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
+        dayModalTodayTag.classList.toggle('hidden', dateKey !== todayKey);
+
+        renderDayModalPlans();
+        dayModal.classList.remove('hidden');
+        dayModal.classList.add('flex');
+      }
+
+      function renderDayModalPlans() {
+        if (!activeDayKey) return;
+        const plans = getSortedPlans(activeDayKey);
+
+        if (plans.length === 0) {
+          dayModalList.innerHTML = `
+            <div class="py-8 text-center">
+              <p class="font-editorial text-base italic tracking-[0.06em] text-[#8b8589]/60">
+                No plans for this day.
+              </p>
+            </div>
+          `;
+          return;
+        }
+
+        dayModalList.innerHTML = plans.map((plan) => {
+          const doneText = plan.done ? 'line-through opacity-45' : '';
+          const timeBadge = plan.time
+            ? `<span class="mr-1.5 text-[11px] font-medium text-[#8b8589]">${escapeHtml(plan.time)}</span>`
+            : '';
+
+          return `
+            <div class="flex items-start justify-between gap-3 border border-[#756276]/40 bg-[#090809] px-3 py-2.5 transition hover:border-[#8b8589]/60">
+              <button
+                type="button"
+                data-toggle-id="${plan.id}"
+                class="flex flex-1 items-start gap-2.5 text-left"
+              >
+                <span class="plan-dot"></span>
+                <span class="break-words text-xs leading-relaxed text-[#a8a2a6] ${doneText}">
+                  ${timeBadge}${escapeHtml(plan.title)}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-delete-id="${plan.id}"
+                aria-label="Delete plan"
+                class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center text-[#756276] transition hover:bg-[#2f2236] hover:text-[#a8a2a6]"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        dayModalList.querySelectorAll('[data-toggle-id]').forEach((btn) => {
+          btn.addEventListener('click', () => togglePlanDone(activeDayKey, btn.getAttribute('data-toggle-id')));
+        });
+
+        dayModalList.querySelectorAll('[data-delete-id]').forEach((btn) => {
+          btn.addEventListener('click', () => deletePlan(activeDayKey, btn.getAttribute('data-delete-id')));
+        });
+      }
+
+      function closeDayModal() {
+        dayModal.classList.add('hidden');
+        dayModal.classList.remove('flex');
+        activeDayKey = null;
+      }
+
+      function togglePlanDone(dateKey, planId) {
+        const list = plansByDate[dateKey];
+        if (!Array.isArray(list)) return;
+        const target = list.find((p) => p.id === planId);
+        if (!target) return;
+        target.done = !target.done;
+        savePlans();
+        renderDayModalPlans();
+        renderWeek();
+      }
+
+      function deletePlan(dateKey, planId) {
+        const list = plansByDate[dateKey];
+        if (!Array.isArray(list)) return;
+        plansByDate[dateKey] = list.filter((p) => p.id !== planId);
+        if (plansByDate[dateKey].length === 0) {
+          delete plansByDate[dateKey];
+        }
+        savePlans();
+        renderDayModalPlans();
+        renderWeek();
+      }
+
+      function openAddPlanModal(defaultDateKey) {
+        planDateInput.value = defaultDateKey || activeDayKey || toDateKey(new Date());
+        planTitleInput.value = '';
+        planTimeInput.value = '';
+        formNotice.classList.add('hidden');
+        formNotice.textContent = '';
+
+        addPlanModal.classList.remove('hidden');
+        addPlanModal.classList.add('flex');
+
+        setTimeout(() => planTitleInput.focus(), 60);
+      }
+
+      function closeAddPlanModal() {
+        addPlanModal.classList.add('hidden');
+        addPlanModal.classList.remove('flex');
+      }
+
+      prevWeekBtn.addEventListener('click', () => { weekOffset -= 1; renderWeek(); });
+      nextWeekBtn.addEventListener('click', () => { weekOffset += 1; renderWeek(); });
+      todayBtn.addEventListener('click', () => { weekOffset = 0; renderWeek(); });
+
+      fabAddBtn.addEventListener('click', () => openAddPlanModal(activeDayKey || toDateKey(new Date())));
+
+      closeDayModalBtn.addEventListener('click', closeDayModal);
+      dayModal.addEventListener('click', (e) => { if (e.target === dayModal) closeDayModal(); });
+      dayModalAddBtn.addEventListener('click', () => openAddPlanModal(activeDayKey));
+
+      closeAddModalBtn.addEventListener('click', closeAddPlanModal);
+      addPlanModal.addEventListener('click', (e) => { if (e.target === addPlanModal) closeAddPlanModal(); });
+      clearTimeBtn.addEventListener('click', () => { planTimeInput.value = ''; });
+
+      addPlanForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dateKey = planDateInput.value;
+        const title = planTitleInput.value.trim();
+        const time = planTimeInput.value || '';
+
+        if (!dateKey || !title) {
+          formNotice.textContent = 'Please select a day and enter a plan.';
+          formNotice.classList.remove('hidden');
+          return;
+        }
+
+        if (!Array.isArray(plansByDate[dateKey])) {
+          plansByDate[dateKey] = [];
+        }
+
+        plansByDate[dateKey].push({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          title,
+          time,
+          done: false,
+          createdAt: Date.now()
+        });
+
+        savePlans();
+        closeAddPlanModal();
+        renderWeek();
+
+        if (activeDayKey === dateKey) {
+          renderDayModalPlans();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!addPlanModal.classList.contains('hidden')) closeAddPlanModal();
+          else if (!dayModal.classList.contains('hidden')) closeDayModal();
+        }
+      });
+
+      renderWeek();
+    })();
+  </script>
+</body>
+</html>
